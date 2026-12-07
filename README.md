@@ -42,13 +42,13 @@
 
 # 
 
-# \- Sushrita: project lead, forecasting model, cost-aware decision layer
+# \- Sushrita: project lead, forecasting model, cost-aware decision layer, scaler integration, demo
 
-# \- Harshitha: Kubernetes (Minikube) and HPA setup
+# \- Thanishka: traffic generation, Prometheus and Grafana, evaluation metrics
 
-# \- Thanishka: traffic generation, Prometheus and Grafana
+# \- Bindhu: Git and GitHub, plus Kubernetes (Minikube), HPA and Docker setup
 
-# \- Bindhu: Git and GitHub
+# \(Harshitha has left the team; her Kubernetes/HPA/Docker work was reassigned - see roles.md)
 
 # 
 
@@ -206,10 +206,11 @@ project-name/
 
 | Member | Responsibility |
 |---|---|
-| **[Sushrita]** (Lead) | ML forecasting and the cost-aware decision layer; overall project direction |
-| **[Bindhu]** | Git/GitHub management, team coordination and logistics |
-| **[Harshitha]** | Kubernetes cluster and HPA setup, plus Docker containerization of the sample app |
-| **[Thanishka]** | Traffic generation (k6/Locust) and monitoring (Prometheus/Grafana) |
+| **Sushrita** (Lead) | ML forecasting, the cost-aware decision layer, scaler integration, comparison runs and demo; overall project direction |
+| **Bindhu** | Git/GitHub management, team coordination, Kubernetes (Minikube) + HPA and Docker setup |
+| **Thanishka** | Traffic generation (k6/Locust), monitoring (Prometheus/Grafana), evaluation metrics |
+
+*Roles reassigned after Harshitha left - full details and backup pairing in `roles.md`, sprint plan in `2-day-plan.md`.*
 
 We hold a short weekly sync (15-20 minutes) to share progress and catch blockers early.
 

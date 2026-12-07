@@ -1,0 +1,126 @@
+# PACE — Sprint Plan to a Real, Running Prototype (Final Review: Thursday)
+
+**Tonight is Monday night. Thursday is the final review.** That gives us two full build days (**Tuesday = Day 1, Wednesday = Day 2**) plus Thursday morning for rehearsal only.
+
+**Current repo state (checked Monday night):** all folders (`app/`, `k8s/`, `ml/`, `traffic/`, `monitoring/`) are empty scaffolding — everything below is built from scratch, which is exactly why the plan is checkbox-driven and timeboxed.
+
+**Rule for tonight: install and verify only. Do not start building at midnight — that's how a prototype gets half-broken.**
+
+## What reviewers will SEE (the demo, in one sentence)
+
+A live Minikube cluster running an exam-portal app: we fire an exam-registration traffic spike at it, **default HPA reacts late** (users see a latency spike), then we **replay the identical spike** with our cost-aware predictive scaler, which **scales up before the spike and scales down after it**, and Grafana puts both runs side by side with a cost table.
+
+That's the story arc: *reactive is late → we are early → and we spend less doing it.*
+
+---
+
+## Monday night — Pre-flight, ~1 hour, everyone (installs only)
+
+- [ ] **All:** confirm below in the WhatsApp group with a one-line "done" (Bindhu tracks).
+- [ ] **Bindhu:** install Minikube (`minikube start --driver=docker` works); enable Kubernetes → if Minikube fights you, fallback: enable the built-in Kubernetes in Docker Desktop settings. Also install **helm** (needed for the monitoring stack).
+- [ ] **Bindhu:** start Docker Desktop before anything; confirm `kubectl get nodes` shows the node Ready.
+- [ ] **Sushrita:** `pip install prophet prometheus-client` in the venv; if Prophet fails on Windows, **do not debug past 20 minutes** — the fallback forecast (pandas/sklearn, already installed) is written into Day 1 and is genuinely enough for the demo.
+- [ ] **Thanishka:** verify `pip install requests`; decide traffic tool (recommend the Python generator, k6 install optional).
+- [ ] **Sushrita:** push `roles.md`, `2-day-plan.md` and the README role update via PR (`feature/roles-plan`) — Bindhu merges tonight so Tuesday starts clean.
+- [ ] **Agreed cost model (Sushrita posts numbers, everyone uses same ones):** cost per pod-hour, pod capacity (req/s per pod), SLO = response time under 500 ms during spike.
+
+## Day 1 — Tuesday: everything exists individually
+
+**09:00 — 15-min standup** (Bindhu chairs; blockers out loud, not in DMs).
+
+### Morning block (09:15–13:00)
+
+| Owner | Task | Done when |
+|---|---|---|
+| Bindhu | `app/`: tiny FastAPI (already installed) — one homepage route + one CPU-work route, `prometheus_client` metrics at `/metrics` | `docker run` locally serves the page |
+| Bindhu | Dockerfile + image built, loaded into cluster (`minikube image load`); `k8s/deployment.yaml` + `service.yaml` + `hpa.yaml` (2→10 pods, CPU 50%) applied + metrics-server enabled | `kubectl get hpa` shows the HPA and pods Ready |
+| Thanishka | `traffic/generate_traffic.py`: exam-portal curve (quiet → spike → quiet), drives real HTTP load against the app, writes RPS + latency to CSV | `python generate_traffic.py` visibly loads the app |
+| Sushrita | `ml/`: forecasting function + cost-aware decision function, tested purely against `ml/data/traffic.csv` **on sample data, no cluster needed** | given a load curve, it prints: forecast, confidence, chosen pod count + one-line reason |
+
+**13:00 checkpoint (hard stop):** HPA runs under manual load; load generator produces spikes; decision layer works on data. Anything red → start the 30-minute rule from `roles.md`.
+
+### Afternoon block (14:00–18:00)
+
+| Owner | Task | Done when |
+|---|---|---|
+| Sushrita | **Scaler integration:** loop every 30 s → forecast → decide → `kubectl scale deployment ... --replicas=N` → log the decision (CSV + console). Same loop with `cost_weight=0` = third strategy, "simple ML predictive" | a synthetic spike causes pods to be added **before** CPU rises |
+| Bindhu | Baseline run #1: HPA-only under Thanishka's spike. Watch it react late on purpose. Save `kubectl get hpa` log | one full baseline run captured |
+| Thanishka | Prometheus + Grafana into the cluster (`helm install kube-prometheus-stack`), first panels: pods, CPU, request rate, latency | panels show live values from the app |
+| Bindhu | Keep merging PRs as they land; keep `main` green | no branch older than 2 hours |
+
+**18:00 checkpoint:** the full loop has run once end-to-end (spike → preemptive scale-up → scale-down).
+
+### Evening block (19:30–21:00)
+
+- [ ] First full Run A (reactive HPA) + Run B (cost-aware) against the **same** replayed spike.
+- [ ] Fix whatever inevitably "worked at 6 pm and not at 8 pm".
+- [ ] Everyone posts tomorrow's first task in the group before logging off.
+
+## Day 2 — Wednesday: polish, measure, record the backup
+
+**09:00 standup.**
+
+### Morning block
+
+- [ ] **Thanishka:** finish the comparison dashboard — side-by-side panels for Run A vs Run B; add the forecast overlay + decision-log panel (this is what makes the layer look *explainable*, which is a synopsis objective).
+- [ ] **Bindhu:** clean re-run of baseline Run A (only HPA) after any Day-1 fixes; export data.
+- [ ] **Sushrita:** clean re-run of Run B (cost-aware); stretch goal if all green: **Run C (simple ML predictive, `cost_weight=0`)** for the full 3-strategy table.
+
+### Afternoon block
+
+- [ ] **Thanishka:** numbers table — pod-hours used, latency-spike/SLO-violation duration per run → straight into slides.
+- [ ] **Sushrita:** slides — architecture, forecast plot, decision-log screenshot, side-by-side Grafana, numbers table, one "future work" slide (LSTM, real billing, AAPA comparison).
+- [ ] **Bindhu:** `scripts/demo-up.sh` at repo root — one command from a fresh `minikube start` to everything running (< 15 min); this is our insurance policy.
+- [ ] **All:** 15-min question-prep: why Prophet before LSTM, how the cost model is parameterised, why prediction confidence matters, our gap vs the 2025 papers.
+
+### Evening block — freeze & backup (19:30–21:00)
+
+- [ ] **Full rehearsal from cold start** using `demo-up.sh`, timed, whole run-of-show, all four speakers.
+- [ ] **Record the backup demo video + export screenshots** (Grafana panels, decision log, `kubectl get hpa` before/after). If the live demo dies Thursday, the recording *is* the demo.
+- [ ] Freeze: no more code changes after tonight — bug fixes only if rehearsal exposes something broken.
+- [ ] Leave the cluster up if the machine allows it; if not, the script restarts everything in the morning.
+
+## Thursday — review day (prep in the morning only)
+
+- [ ] **Light rehearsal:** one clean pass of the run-of-show, no building, no refactoring.
+- [ ] **Machine hygiene:** charger in, sleep disabled, Docker started, **pause OneDrive sync on this folder**, terminals pre-opened, fresh `git pull` from `main`.
+- [ ] Buffer block right before the review. Walk in early with time in hand.
+
+### Demo run-of-show (~10 min)
+
+1. **Sushrita** — problem in 60 s (HPA reactive lag + cost trade-off), architecture on one slide.
+2. **Bindhu** — live cluster: `kubectl get pods` → spike starts → show HPA lagging (latency panel red first, pod count catching up later).
+3. **Sushrita** — replay the same spike with cost-aware scaler: decision log ("forecast 420 rps ±60 → scale to 7 pods now") and pods landing **before** the spike.
+4. **Thanishka** — Grafana side-by-side: fewer SLO violations than HPA *and* fewer pod-hours than naive predictive; read the numbers table.
+5. **Sushrita** — one line on future work, then questions.
+
+**Backup if live demo fails:** recording + screenshots + decision log, seamlessly. Nobody should know it wasn't the plan.
+
+## Priority order if time runs short
+
+1. Live cluster + app + spike + HPA baseline reaction
+2. Cost-aware scaler scaling ahead of the spike (the money shot)
+3. Grafana side-by-side comparison
+4. Forecast plot + decision log (explainability)
+5. Third strategy (Run C) — first thing to cut
+
+## Risks & fallbacks
+
+| Risk | Fallback (decided in advance, no debate on the day) |
+|---|---|
+| Minikube misbehaves | Docker Desktop's built-in Kubernetes (enable in settings) |
+| Prophet won't install on Windows | pandas/sklearn forecast (trend + hour-of-day seasonality); the demo depends on the **decision layer**, not the fanciness of the forecaster |
+| Helm/monitoring stack slow | plain-manifest Prometheus + Grafana in `monitoring/`, or docker-compose Grafana importing exported Prometheus data |
+| k6 blocked by installer | Python load generator (default plan anyway) |
+| Live demo dies at review | backup video + screenshots + decision log (recorded Wednesday night) |
+| OneDrive sync-lag corrupts mid-demo files | pause sync around the demo |
+| Everyone trusted "it'll work in the morning" | Wednesday-night rehearsal + freeze. Never trust morning |
+
+## Definition of done (all checked before walking in)
+
+- [ ] One command (`demo-up.sh`) brings the whole stack up on a fresh machine
+- [ ] Baseline HPA run: recorded, Grafana screenshot
+- [ ] Cost-aware run: recorded, Grafana screenshot
+- [ ] Numbers table: pod-hours + SLO-violation time per strategy
+- [ ] Decision layer log: at least 3 explainable lines ("forecast X ± Y → N pods because cost model …")
+- [ ] Slides match the demo, backup video exists, repo on `main` green via PRs
