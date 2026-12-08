@@ -26,18 +26,21 @@ That's the story arc: *reactive is late → we are early → and we spend less d
 
 ## Day 1 — Tuesday: everything exists individually
 
-**09:00 — 15-min standup** (Bindhu chairs; blockers out loud, not in DMs).
+> **⏱ Revised Tue 12:00 — Day 1 started at noon, not 09:00.** Morning block rolls into the afternoon; checkpoints below moved accordingly. Merci to Bindhu who already landed `requirements.txt` via PR #18/#19 while everyone slept. Day 2 plan is untouched — the buffer absorbed the slip. Don't try to "catch up" by skipping the 30-minute stuck rule; skipping that is how we lose Day 2 too.
+
+**12:15 — instant standup** (Bindhu chairs; blockers out loud, not in DMs). Sushrita first confirms Docker green → `minikube start` (images cached, ~1 min).
 
 ### Morning block (09:15–13:00)
 
 | Owner | Task | Done when |
 |---|---|---|
 | Bindhu | `app/`: tiny FastAPI (already installed) — one homepage route + one CPU-work route, `prometheus_client` metrics at `/metrics` | `docker run` locally serves the page |
-| Bindhu | Dockerfile + image built, loaded into cluster (`minikube image load`); `k8s/deployment.yaml` + `service.yaml` + `hpa.yaml` (2→10 pods, CPU 50%) applied + metrics-server enabled | `kubectl get hpa` shows the HPA and pods Ready |
+| Bindhu | Authors Dockerfile + `k8s/deployment.yaml` + `service.yaml` + `hpa.yaml` (2→10 pods, CPU 50%) + `session-setup.sh`; validates them on her Killercoda cluster (Environment note in `roles.md`) | manifests + script apply clean on Killercoda |
+| Sushrita | Builds the image on the demo machine + `minikube image load`, applies Bindhu's manifests locally, enables metrics-server | `kubectl get hpa` shows the HPA and pods Ready |
 | Thanishka | `traffic/generate_traffic.py`: exam-portal curve (quiet → spike → quiet), drives real HTTP load against the app, writes RPS + latency to CSV | `python generate_traffic.py` visibly loads the app |
 | Sushrita | `ml/`: forecasting function + cost-aware decision function, tested purely against `ml/data/traffic.csv` **on sample data, no cluster needed** | given a load curve, it prints: forecast, confidence, chosen pod count + one-line reason |
 
-**13:00 checkpoint (hard stop):** HPA runs under manual load; load generator produces spikes; decision layer works on data. Anything red → start the 30-minute rule from `roles.md`.
+**14:00 checkpoint (hard stop):** HPA runs under manual load; load generator produces spikes; decision layer works on data. Anything red → start the 30-minute rule from `roles.md`.
 
 ### Afternoon block (14:00–18:00)
 
@@ -48,9 +51,9 @@ That's the story arc: *reactive is late → we are early → and we spend less d
 | Thanishka | Prometheus + Grafana into the cluster (`helm install kube-prometheus-stack`), first panels: pods, CPU, request rate, latency | panels show live values from the app |
 | Bindhu | Keep merging PRs as they land; keep `main` green | no branch older than 2 hours |
 
-**18:00 checkpoint:** the full loop has run once end-to-end (spike → preemptive scale-up → scale-down).
+**~19:00 checkpoint:** the full loop has run once end-to-end (spike → preemptive scale-up → scale-down).
 
-### Evening block (19:30–21:00)
+### Evening block (20:00–21:30)
 
 - [ ] First full Run A (reactive HPA) + Run B (cost-aware) against the **same** replayed spike.
 - [ ] Fix whatever inevitably "worked at 6 pm and not at 8 pm".

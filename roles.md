@@ -18,6 +18,22 @@
 
 ---
 
+## Environment note (decided Monday night)
+
+**Bindhu's laptop cannot run Docker Desktop** (WSL system component is damaged). Her Kubernetes environment is therefore browser-based:
+
+- **Primary: [Killercoda](https://killercoda.com/playgrounds)** — free, real kubeadm cluster, `kubectl` preloaded, no install. Use the **One-Node-4GB** playground for HPA tests. Free sessions last **1 hour** (extendable while active, unlimited restarts).
+- **Fallback: [Play with Kubernetes](https://labs.play-with-k8s.com)** — free, **4-hour** sessions, up to 5 nodes, Docker-in-Docker. Same expiry warning.
+
+**Three iron rules for Killercoda work:**
+1. Nothing valuable lives inside a session — it dies on expiry. Every YAML, Dockerfile and script lives in git.
+2. One re-runnable setup script (`k8s/session-setup.sh`) that reapplies the full stack in a fresh session in **< 5 minutes**.
+3. Killercoda never hosts or influences the live demo — Thursday runs on Sushrita's laptop cluster. Sessions are for authoring, validation and practice only.
+
+Consequence of (3): Bindhu **authors** the Dockerfile and manifests; the actual image build + `minikube image load` runs on **Sushrita's** machine (the demo machine). Fixing WSL is a post-review chore, not a pre-review gamble.
+
+---
+
 ## Sushrita — Project Lead, ML & Integration
 
 **Core (as before):**
@@ -37,9 +53,9 @@
 - Team coordination: daily standup, tracking the 2-day plan checkboxes.
 
 **New work (ex-Harshitha):**
-- **Docker:** Dockerfile for the sample app in `app/`, build and make the image available to the cluster.
-- **Kubernetes (Minikube):** bring up the local cluster, enable metrics-server, write `deployment.yaml`, `service.yaml`, `hpa.yaml` in `k8s/`, verify `kubectl get hpa` actually scales under load.
-- **Cluster support during runs:** keep the cluster healthy while the comparison runs happen.
+- **Docker (authoring):** Dockerfile for the sample app in `app/` — written and unit-tested by you; the build runs on the demo machine (see Environment note).
+- **Kubernetes:** write `deployment.yaml`, `service.yaml`, `hpa.yaml` + `session-setup.sh` in `k8s/`; validate everything on Killercoda, then it gets applied on the local cluster. Verify `kubectl get hpa` actually scales under load.
+- **Cluster support during runs:** drive `kubectl` live from the demo laptop during comparison runs.
 
 ## Thanishka — Traffic, Monitoring & Evaluation
 
@@ -57,8 +73,10 @@
 
 | Area | Primary | Backup |
 |---|---|---|
-| Minikube / manifests / HPA | Bindhu | Sushrita |
-| Docker image | Bindhu | Sushrita |
+| K8s manifests + session-setup script (validated on Killercoda) | Bindhu | Sushrita |
+| Minikube / local cluster operations | Sushrita | Bindhu |
+| Dockerfile authoring | Bindhu | Sushrita |
+| Image build + `minikube image load` (demo machine) | Sushrita | Bindhu |
 | Forecast + decision layer | Sushrita | (theory/explainer: Bindhu reads the notes) |
 | Scaler integration | Sushrita | Bindhu |
 | Traffic generator | Thanishka | Sushrita |
