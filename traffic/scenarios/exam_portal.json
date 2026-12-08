@@ -1,0 +1,87 @@
+{
+  "name": "exam_portal_registration_day",
+  "version": "1.0.0",
+  "description": "Exam-portal workload for PACE: a long quiet period, then a sharp registration-day spike, then a recovery tail. This file is the single source of truth for the traffic shape and is consumed by both the Python generator (traffic/python/loadgen.py) and the k6 script (traffic/k6/exam_portal.js) so every comparison run replays an identical workload.",
+  "slo": {
+    "latency_ms": 200,
+    "error_rate": 0.01,
+    "notes": "SLO taken from README evaluation plan: 99% of requests under 200 ms. A request counts as an SLO violation when it is slower than latency_ms or returns an error."
+  },
+  "vusers_per_rps": 0.3,
+  "vusers_per_rps_notes": "Conversion factor used to size the concurrency pool (Python) and the VU targets (k6) from the request rate, so both tools offer the same load for the same scenario.",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/questions",
+      "weight": 45,
+      "role": "browse"
+    },
+    {
+      "method": "POST",
+      "path": "/api/register",
+      "weight": 20,
+      "role": "register",
+      "body": {
+        "student_id": "{{student_id}}",
+        "exam": "BCS586",
+        "payload": "{{payload}}"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "weight": 15,
+      "role": "home"
+    },
+    {
+      "method": "POST",
+      "path": "/api/login",
+      "weight": 10,
+      "role": "login",
+      "body": {
+        "username": "{{student_id}}",
+        "password": "demo"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "weight": 10,
+      "role": "probe"
+    }
+  ],
+  "phases": [
+    {
+      "name": "quiet",
+      "type": "constant",
+      "duration_s": 45,
+      "target_rps": 5,
+      "quiet": true,
+      "description": "Exam portal open, no registration rush. Low, steady background load."
+    },
+    {
+      "name": "ramp_to_registration",
+      "type": "linear_ramp",
+      "duration_s": 30,
+      "from_rps": 5,
+      "target_rps": 150,
+      "description": "Registration deadline announced, load climbs linearly."
+    },
+    {
+      "name": "registration_spike",
+      "type": "constant",
+      "duration_s": 90,
+      "target_rps": 150,
+      "quiet": false,
+      "description": "Registration deadline: sharp sustained spike. This is the window HPA reacts to too late."
+    },
+    {
+      "name": "recovery",
+      "type": "linear_ramp",
+      "duration_s": 45,
+      "from_rps": 150,
+      "target_rps": 5,
+      "description": "Deadline passed, load drains back to the quiet baseline."
+    }
+  ]
+}
