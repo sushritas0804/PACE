@@ -42,13 +42,13 @@
 
 # 
 
-# \- Sushrita: project lead, forecasting model, cost-aware decision layer
+# \- Sushrita: project lead, forecasting model, cost-aware decision layer, scaler integration, demo
 
-# \- Harshitha: Kubernetes (Minikube) and HPA setup
+# \- Thanishka: traffic generation, Prometheus and Grafana, evaluation metrics
 
-# \- Thanishka: traffic generation, Prometheus and Grafana
+# \- Bindhu: Git and GitHub, plus Kubernetes (Minikube), HPA and Docker setup
 
-# \- Bindhu: Git and GitHub
+# \(Harshitha has left the team; her Kubernetes/HPA/Docker work was reassigned - see roles.md)
 
 # 
 
@@ -189,14 +189,19 @@ We reviewed recent (2025) work on predictive and cost-aware autoscaling for Kube
 ## Repository Structure
 
 ```
-project-name/
-├── app/          # sample web app + Dockerfile
-├── k8s/          # Kubernetes YAML (Deployment, Service, HPA)
-├── traffic/      # k6/Locust load-generation scripts
-├── monitoring/   # Prometheus and Grafana configs
-├── ml/           # traffic generator, forecasting, cost-aware decision layer
-│   └── data/     # synthetic traffic CSV
-├── docs/         # synopsis, notes, report drafts
+PACE/
+├── app/              # FastAPI exam portal: exam routes + /metrics + /api/register (CPU burn)
+│   ├── main.py
+│   └── requirements.txt
+├── Dockerfile        # app container build (repo root)
+├── k8s/              # deployment.yaml, service.yaml, hpa.yaml, session-setup.sh
+├── traffic/          # generate_traffic.py — exam-portal spike pattern, per-run CSVs
+├── ml/               # forecaster.py (Prophet + fallback), decision.py, scaler.py, generate_sample_data.py
+│   └── data/         # traffic.csv, decisions.csv, forecast.png (generated at runtime)
+├── monitoring/       # Prometheus + Grafana configs (in progress)
+├── docs/             # synopsis, literature survey, report drafts
+├── roles.md          # team roles after reassignment + environment notes
+├── 2-day-plan.md     # sprint plan to the final review
 └── README.md
 ```
 
@@ -206,10 +211,11 @@ project-name/
 
 | Member | Responsibility |
 |---|---|
-| **[Sushrita]** (Lead) | ML forecasting and the cost-aware decision layer; overall project direction |
-| **[Bindhu]** | Git/GitHub management, team coordination and logistics |
-| **[Harshitha]** | Kubernetes cluster and HPA setup, plus Docker containerization of the sample app |
-| **[Thanishka]** | Traffic generation (k6/Locust) and monitoring (Prometheus/Grafana) |
+| **Sushrita** (Lead) | ML forecasting, the cost-aware decision layer, scaler integration, comparison runs and demo; overall project direction |
+| **Bindhu** | Git/GitHub management, team coordination, Kubernetes (Minikube) + HPA and Docker setup |
+| **Thanishka** | Traffic generation (k6/Locust), monitoring (Prometheus/Grafana), evaluation metrics |
+
+*Roles reassigned after Harshitha left - full details and backup pairing in `roles.md`, sprint plan in `2-day-plan.md`.*
 
 We hold a short weekly sync (15-20 minutes) to share progress and catch blockers early.
 
@@ -223,28 +229,37 @@ cd <repo-name>
 git pull
 ```
 
-**ML / forecasting (`ml/`):**
+**Everything, from the repo root:**
 ```bash
-cd ml
-python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # Mac/Linux
-pip install prophet pandas numpy matplotlib scikit-learn jupyter
-python generate_traffic.py     # creates data/traffic.csv
-```
+# 0) Python env (Windows; use source venv/bin/activate on Mac/Linux)
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r app/requirements.txt prophet pandas numpy matplotlib requests
 
-**Kubernetes (`k8s/`):**
-```bash
+# 1) cluster
 minikube start --driver=docker --cpus=2 --memory=4096
 minikube addons enable metrics-server
-kubectl apply -f k8s/deployment.yaml
-kubectl apply -f k8s/hpa.yaml
-kubectl get hpa -w
+
+# 2) demo app image + deploy (Dockerfile lives at the repo root)
+docker build -t pace-exam-portal:latest .
+minikube image load pace-exam-portal:latest
+bash k8s/session-setup.sh            # applies manifests, sets image, waits for rollout
+kubectl get hpa pace-exam-portal-hpa -w
+
+# 3) exam-portal spike traffic
+python traffic/generate_traffic.py --host http://<minikube-ip>:30080 --duration 600
+
+# 4) the ML story
+python ml/generate_sample_data.py                                # 14 days of synthetic traffic
+python ml/forecaster.py --steps 12 --plot                        # Prophet forecast + 95% CI
+python ml/decision.py                                            # decision-layer self-test
+python ml/scaler.py --app http://<minikube-ip>:30080 --strategy cost-aware   # live scaling loop
+#    (baseline Run A = the same command with --strategy off)
 ```
 
-Prerequisites: Python 3.10+, Docker Desktop, kubectl, Minikube, Helm, and k6 or Locust.
+Prerequisites: Python 3.10+, Docker Desktop, kubectl, Minikube, Helm (monitoring stack). k6/Locust optional — the Python generator is the default.
 
-**Workflow tip:** run `git pull` before starting work each day, and work inside your own folder to avoid conflicts.
+**Workflow tip:** run `git pull` before starting work each day, and work inside your own folder to avoid conflicts. Roles + backup pairing live in `roles.md`; the sprint plan to the final review is `2-day-plan.md`.
 
 ---
 
@@ -282,3 +297,5 @@ Each strategy is run against the same traffic pattern and compared on:
 ---
 
 *Status: in progress (mini project, 3rd year AI & Data Science).*
+
+*Sprint status (Tuesday): full prototype scaffold on `feature/ml` — ML pipeline tested end-to-end (data → Prophet forecast + 95% CI → cost-aware decisions), cluster live with metrics-server; app deployment and live HPA/decision runs next. Live tracking: `2-day-plan.md`.*
