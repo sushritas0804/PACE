@@ -22,7 +22,9 @@
 3. Afternoon block unchanged below (scaler loop live, Prometheus/Grafana)
 4. Evening: Run A (`--strategy off`) + Run B (cost-aware) on the same replayed spike
 
-**To confirm at the 14:00 standup:** Bindhu's Killercoda validation of `session-setup.sh`; Thanishka's env + monitoring-block status.
+**To confirm at the 14:00 standup:** Bindhu's Killercoda validation of `session-setup.sh`.
+
+**Thanishka (reported 13:30):** traffic module ~65–70% done on her branch — Python load generator + mock server + k6 runner script; test files in progress; testing + verification remaining, then PR. **Decision: her generator becomes the canonical traffic module once her PR merges** (her folder per roles.md); the scaffold `traffic/generate_traffic.py` gets removed then — no duplicate generators. Contract requested: default target = live NodePort + `/api/register`, CSV schema documented, SLO basis = p95 < 500 ms.
 
 ## What reviewers will SEE (the demo, in one sentence)
 

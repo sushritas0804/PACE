@@ -22,7 +22,7 @@ import requests
 
 from decision import DECIDERS, CostModel
 
-DEPLOYMENT = "exam-app"
+DEPLOYMENT = "pace-exam-portal"
 
 
 def current_pods() -> int:
