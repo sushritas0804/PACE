@@ -27,3 +27,4 @@ def get_exam(exam_id: int):
         if exam["id"] == exam_id:
             return exam
     raise HTTPException(status_code=404, detail="Exam not found")
+

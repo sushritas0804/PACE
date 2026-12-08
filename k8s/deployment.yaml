@@ -1,0 +1,28 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pace-exam-portal
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pace-exam-portal
+  template:
+    metadata:
+      labels:
+        app: pace-exam-portal
+    spec:
+      containers:
+        - name: exam-portal
+          image: pace-exam-portal:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
