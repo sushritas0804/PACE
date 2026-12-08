@@ -43,8 +43,9 @@ Consequence of (3): Bindhu **authors** the Dockerfile and manifests; the actual 
 **New work taken on:**
 - **Scaler integration:** the loop that takes the decision layer's output and actually scales the deployment (`kubectl scale`), so the demo is a closed loop, not a slide.
 - **Comparison runner:** one script that replays the same spike traffic against reactive HPA vs simple-predictive vs cost-aware and logs everything.
-- **Demo script + slides:** owns the 10-minute demo flow and the review walkthrough; prepares backup screenshots/recordings.
+- **Demo script + slides:** owns the 10-minute demo flow and the review walkthrough; prepares backup screenshots/recordings. Also owns `scripts/demo-up.sh` (rebalanced Tue — see demo-machine operations above).
 - **K8s backup:** second pair of hands on Kubernetes manifests/Minikube if Bindhu is blocked (see backup line below).
+- **Demo-machine operations (rebalanced Tue, at Bindhu's request):** `scripts/demo-up.sh` — the one-command cold-start rebuild (docker build → `minikube image load` → `session-setup.sh` → port-forward tunnel → runbook printout) — and all Minikube lifecycle on the demo laptop. These steps are machine-local to the demo machine, so the owner is the person with the machine.
 
 ## Bindhu — Git/GitHub + Kubernetes & Docker
 
@@ -54,8 +55,8 @@ Consequence of (3): Bindhu **authors** the Dockerfile and manifests; the actual 
 
 **New work (ex-Harshitha):**
 - **Docker (authoring):** Dockerfile for the sample app in `app/` — written and unit-tested by you; the build runs on the demo machine (see Environment note).
-- **Kubernetes:** write `deployment.yaml`, `service.yaml`, `hpa.yaml` + `session-setup.sh` in `k8s/`; validate everything on Killercoda, then it gets applied on the local cluster. Verify `kubectl get hpa` actually scales under load.
-- **Cluster support during runs:** drive `kubectl` live from the demo laptop during comparison runs.
+- **Kubernetes:** write `deployment.yaml`, `service.yaml`, `hpa.yaml` + `session-setup.sh` in `k8s/`; validate everything on Killercoda (One-Node-4GB), including the `--kubelet-insecure-tls` metrics-server fix you contributed, and HPA behaviour there.
+- **(Rebalanced Tue:)** demo-machine Minikube ops and `demo-up.sh` moved to Sushrita — your plate stays at Git/GitHub + authoring + Killercoda validation, which is already the true full K8s-author role.
 
 ## Thanishka — Traffic, Monitoring & Evaluation
 
@@ -77,6 +78,7 @@ Consequence of (3): Bindhu **authors** the Dockerfile and manifests; the actual 
 | Minikube / local cluster operations | Sushrita | Bindhu |
 | Dockerfile authoring | Bindhu | Sushrita |
 | Image build + `minikube image load` (demo machine) | Sushrita | Bindhu |
+| `scripts/demo-up.sh` + demo-machine runbook | Sushrita | Bindhu |
 | Forecast + decision layer | Sushrita | (theory/explainer: Bindhu reads the notes) |
 | Scaler integration | Sushrita | Bindhu |
 | Traffic generator | Thanishka | Sushrita |
