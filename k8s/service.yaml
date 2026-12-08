@@ -1,15 +1,15 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: exam-app
+  name: pace-exam-portal-service
   labels:
-    app: exam-app
+    app: pace-exam-portal
 spec:
   type: NodePort
   selector:
-    app: exam-app
+    app: pace-exam-portal
   ports:
-    - name: http
-      port: 80
+    - protocol: TCP
+      port: 8000
       targetPort: 8000
       nodePort: 30080

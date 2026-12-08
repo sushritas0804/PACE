@@ -1,18 +1,23 @@
-"""PACE demo app — a tiny exam portal.
+"""PACE demo app — exam portal.
 
-Endpoints:
-  GET /              homepage (light work)
-  GET /api/register  registration submit — burns ~50ms of CPU (by self-calibrating loop)
-  GET /metrics       Prometheus metrics
-  GET /healthz       k8s probes
+Combined app: Bindhu's exam-portal routes + Sushrita's demo instrumentation.
 
-The self-calibrating CPU burn keeps "one pod ≈ 20 req/s" true on any CPU,
-which is what the cost model and HPA demo depend on.
+Routes:
+  GET /                homepage (HTML, light work)
+  GET /exams           Bindhu's exam listing
+  GET /exams/{id}      Bindhu's exam detail
+  GET /api/register    registration submit - burns ~50ms of CPU (self-calibrating)
+  GET /health          simple health JSON  (Bindhu's)
+  GET /healthz         k8s probe endpoint  (works with k8s/*.yaml probes)
+  GET /metrics         Prometheus metrics
+
+The self-calibrating CPU burn keeps "one pod ~= 20 req/s" true on any CPU,
+which is what the cost model and the HPA demo depend on.
 """
 import hashlib
 import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -33,18 +38,24 @@ LAT = Histogram(
 )
 INFLIGHT = Gauge("pace_requests_inflight", "Requests being served right now")
 
-app = FastAPI(title="PACE Exam Portal (demo)")
+app = FastAPI(title="PACE Exam Portal")
+
+exams = [
+    {"id": 1, "name": "Python Programming"},
+    {"id": 2, "name": "Kubernetes"},
+    {"id": 3, "name": "Cloud Computing"},
+]
 
 PAGE = """<html><head><title>PACE Exam Portal</title></head>
 <body style="font-family:sans-serif;text-align:center;margin-top:80px">
-  <h1>🎓 Aditya University — Exam Portal</h1>
+  <h1>&#127891; Aditya University &mdash; Exam Portal</h1>
   <p>Registration, hall tickets, results. <b>PACE demo deployment.</b></p>
   <p>Hit <code>/api/register</code> to simulate a registration submit.</p>
 </body></html>"""
 
 
 def burn_cpu(seconds: float) -> str:
-    """Determinate CPU work — loop until the wall-clock CPU budget is spent."""
+    """Determinate CPU work - loop until the CPU budget is spent."""
     deadline = time.perf_counter() + seconds
     blob = b"pace-exam-portal-2026"
     while time.perf_counter() < deadline:
@@ -56,11 +67,28 @@ def burn_cpu(seconds: float) -> str:
 def home():
     INFLIGHT.inc()
     start = time.perf_counter()
-    time.sleep(0.02)  # light page: DB-ish wait, not CPU
-    LAT.labels(route="home").observe(time.perf_counter() - start)
-    REQS.labels(route="home").inc()
-    INFLIGHT.dec()
-    return PAGE
+    try:
+        time.sleep(0.02)  # light page: DB-ish wait, not CPU
+        return HTMLResponse(PAGE)
+    finally:
+        LAT.labels(route="home").observe(time.perf_counter() - start)
+        REQS.labels(route="home").inc()
+        INFLIGHT.dec()
+
+
+@app.get("/exams")
+def get_exams():
+    REQS.labels(route="exams").inc()
+    return {"exams": exams}
+
+
+@app.get("/exams/{exam_id}")
+def get_exam(exam_id: int):
+    REQS.labels(route="exams").inc()
+    for exam in exams:
+        if exam["id"] == exam_id:
+            return exam
+    raise HTTPException(status_code=404, detail="Exam not found")
 
 
 @app.get("/api/register")
@@ -74,6 +102,11 @@ def register():
         LAT.labels(route="register").observe(time.perf_counter() - start)
         REQS.labels(route="register").inc()
         INFLIGHT.dec()
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
 
 
 @app.get("/healthz")
