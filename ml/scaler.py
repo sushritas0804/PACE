@@ -39,7 +39,7 @@ def set_pods(n: int) -> None:
 
 def live_rps(base_url: str, window_s: float, sample_every: float = 2.0) -> float:
     """Requests/sec measured from the app's own prometheus counter."""
-    pat = re.compile(r"pace_requests_total\{.*route=\"register\".*\}\s+([0-9.e+]+)")
+    pat = re.compile(r"pace_app_http_requests_total\{[^}]*route=\"register\"[^}]*\}\s+([0-9.e+]+)")
     def count():
         txt = requests.get(f"{base_url}/metrics", timeout=10).text
         vals = [float(m) for m in pat.findall(txt)]

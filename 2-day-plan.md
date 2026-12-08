@@ -42,7 +42,7 @@ That's the story arc: *reactive is late → we are early → and we spend less d
 - [x] **Sushrita:** `pip install prophet prometheus-client` in the venv; if Prophet fails on Windows, **do not debug past 20 minutes** — the fallback forecast (pandas/sklearn, already installed) is written into Day 1 and is genuinely enough for the demo. *Prophet 1.5.0 installed clean; fallback risk retired.*
 - [x] **Thanishka:** verify `pip install requests`; decide traffic tool (recommend the Python generator, k6 install optional). *Decided: Python generator, zero installs.*
 - [x] **Sushrita:** push `roles.md`, `2-day-plan.md` and the README role update via PR (`feature/roles-plan`) — Bindhu merges tonight so Tuesday starts clean. *Merged as PR #16.*
-- [x] **Agreed cost model (Sushrita posts numbers, everyone uses same ones):** cost per pod-hour, pod capacity (req/s per pod), SLO = response time under 500 ms during spike. *Decided in code: `ml/decision.py` `CostModel` — 20 rps/pod capacity, $0.10/pod-hour; app burn calibrated so the capacity is real.*
+- [x] **Agreed cost model (Sushrita posts numbers, everyone uses same ones):** cost per pod-hour, pod capacity (req/s per pod), SLO = response time under 200 ms during spike (updated Tue: 200 ms is the README's documented evaluation plan and matches Thanishka's `monitoring/evaluation/config.json` + scenario). *Decided in code: `ml/decision.py` `CostModel` — 20 rps/pod capacity, $0.10/pod-hour; app burn calibrated so the capacity is real. Metrics namespace = `pace_app_*` with `strategy` label from `PACE_STRATEGY` env, matching Thanishka's dashboards/rules.*
 
 ## Day 1 — Tuesday: everything exists individually
 
@@ -93,7 +93,7 @@ That's the story arc: *reactive is late → we are early → and we spend less d
 
 - [ ] **Thanishka:** numbers table — pod-hours used, latency-spike/SLO-violation duration per run → straight into slides.
 - [ ] **Sushrita:** slides — architecture, forecast plot, decision-log screenshot, side-by-side Grafana, numbers table, one "future work" slide (LSTM, real billing, AAPA comparison).
-- [ ] **Bindhu:** `scripts/demo-up.sh` at repo root — one command from a fresh `minikube start` to everything running (< 15 min); this is our insurance policy.
+- [ ] **Sushrita:** `scripts/demo-up.sh` at repo root — one command from a fresh `minikube start` to everything running (< 15 min); this is our insurance policy. *(Reassigned to Sushrita on Tue — Bindhu's plate was already at capacity; first draft exists on `feature/ml`.)*
 - [ ] **All:** 15-min question-prep: why Prophet before LSTM, how the cost model is parameterised, why prediction confidence matters, our gap vs the 2025 papers.
 
 ### Evening block — freeze & backup (19:30–21:00)
