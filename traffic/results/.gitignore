@@ -1,0 +1,4 @@
+# Run artifacts from the traffic generator (summaries, timelines, raw k6 output).
+# They are evidence for a specific run, not source code, so they stay out of git.
+*
+!.gitignore
