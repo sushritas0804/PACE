@@ -1,0 +1,4 @@
+# Exported runs, result tables and raw Prometheus responses.
+# They are the evidence of a specific run, not source code, so they stay out of git.
+*
+!.gitignore

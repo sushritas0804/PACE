@@ -6,6 +6,24 @@
 
 **Rule for tonight: install and verify only. Do not start building at midnight — that's how a prototype gets half-broken.**
 
+---
+
+## Progress snapshot — updated Tuesday ~13:15 (mid Day 1)
+
+**Done:**
+- Pre-flight ✓ (list below): minikube v1.39 + helm installed, cluster Ready, **metrics-server enabled + verified** (`kubectl top nodes` live), prophet 1.5.0 in the venv
+- Bindhu: `app/requirements.txt` (PRs #18/#19), her own FastAPI app, root `Dockerfile` + `.dockerignore`, and coherent `k8s/` manifests — on `main`
+- Sushrita: full scaffold on `feature/ml` — `ml/` shipped and **tested without the cluster**: synthetic 14-day data → Prophet forecast + 95% CI → cost-aware decision layer self-test (quiet/ramp/post-spike scenarios); scaler loop + traffic generator written
+- Merge complete on `feature/ml`, policy: **Bindhu's naming wins** (`pace-exam-portal`); app = her exam routes + demo instrumentation (`/metrics`, self-calibrating 50 ms CPU burn, `/healthz`); validated via `py_compile` + `kubectl apply --dry-run=client`
+
+**Next today (in order):**
+1. **Deploy:** `docker build -t pace-exam-portal:latest .` → `minikube image load pace-exam-portal:latest` → `bash k8s/session-setup.sh` → pods Ready + endpoints live
+2. **Live HPA proof:** fire `traffic/generate_traffic.py` at the app, watch `kubectl get hpa pace-exam-portal-hpa -w` — this is the 14:00-checkpoint evidence
+3. Afternoon block unchanged below (scaler loop live, Prometheus/Grafana)
+4. Evening: Run A (`--strategy off`) + Run B (cost-aware) on the same replayed spike
+
+**To confirm at the 14:00 standup:** Bindhu's Killercoda validation of `session-setup.sh`; Thanishka's env + monitoring-block status.
+
 ## What reviewers will SEE (the demo, in one sentence)
 
 A live Minikube cluster running an exam-portal app: we fire an exam-registration traffic spike at it, **default HPA reacts late** (users see a latency spike), then we **replay the identical spike** with our cost-aware predictive scaler, which **scales up before the spike and scales down after it**, and Grafana puts both runs side by side with a cost table.
@@ -16,13 +34,13 @@ That's the story arc: *reactive is late → we are early → and we spend less d
 
 ## Monday night — Pre-flight, ~1 hour, everyone (installs only)
 
-- [ ] **All:** confirm below in the WhatsApp group with a one-line "done" (Bindhu tracks).
-- [ ] **Bindhu:** install Minikube (`minikube start --driver=docker` works); enable Kubernetes → if Minikube fights you, fallback: enable the built-in Kubernetes in Docker Desktop settings. Also install **helm** (needed for the monitoring stack).
-- [ ] **Bindhu:** start Docker Desktop before anything; confirm `kubectl get nodes` shows the node Ready.
-- [ ] **Sushrita:** `pip install prophet prometheus-client` in the venv; if Prophet fails on Windows, **do not debug past 20 minutes** — the fallback forecast (pandas/sklearn, already installed) is written into Day 1 and is genuinely enough for the demo.
-- [ ] **Thanishka:** verify `pip install requests`; decide traffic tool (recommend the Python generator, k6 install optional).
-- [ ] **Sushrita:** push `roles.md`, `2-day-plan.md` and the README role update via PR (`feature/roles-plan`) — Bindhu merges tonight so Tuesday starts clean.
-- [ ] **Agreed cost model (Sushrita posts numbers, everyone uses same ones):** cost per pod-hour, pod capacity (req/s per pod), SLO = response time under 500 ms during spike.
+- [x] **All:** confirm below in the WhatsApp group with a one-line "done" (Bindhu tracks).
+- [x] **Bindhu:** install Minikube (`minikube start --driver=docker` works); enable Kubernetes → if Minikube fights you, fallback: enable the built-in Kubernetes in Docker Desktop settings. Also install **helm** (needed for the monitoring stack). *Done on Sushrita's demo machine — minikube v1.39 + helm via winget.*
+- [x] **Bindhu:** start Docker Desktop before anything; confirm `kubectl get nodes` shows the node Ready.
+- [x] **Sushrita:** `pip install prophet prometheus-client` in the venv; if Prophet fails on Windows, **do not debug past 20 minutes** — the fallback forecast (pandas/sklearn, already installed) is written into Day 1 and is genuinely enough for the demo. *Prophet 1.5.0 installed clean; fallback risk retired.*
+- [x] **Thanishka:** verify `pip install requests`; decide traffic tool (recommend the Python generator, k6 install optional). *Decided: Python generator, zero installs.*
+- [x] **Sushrita:** push `roles.md`, `2-day-plan.md` and the README role update via PR (`feature/roles-plan`) — Bindhu merges tonight so Tuesday starts clean. *Merged as PR #16.*
+- [x] **Agreed cost model (Sushrita posts numbers, everyone uses same ones):** cost per pod-hour, pod capacity (req/s per pod), SLO = response time under 500 ms during spike. *Decided in code: `ml/decision.py` `CostModel` — 20 rps/pod capacity, $0.10/pod-hour; app burn calibrated so the capacity is real.*
 
 ## Day 1 — Tuesday: everything exists individually
 

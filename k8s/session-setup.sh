@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -25,15 +24,16 @@ if [[ "${PACE_KILLERCODA:-0}" == "1" ]]; then
     fi
 fi
 
-kubectl rollout status deployment/metrics-server -n kube-system --timeout=120s
+echo "Waiting for Metrics Server..."
+kubectl rollout status deployment/metrics-server -n kube-system --timeout=180s
 
 echo "Deploying PACE..."
 kubectl apply -f k8s/deployment.yaml
 kubectl apply -f k8s/service.yaml
 kubectl apply -f k8s/hpa.yaml
 
-echo "Waiting for deployment..."
-kubectl rollout status deployment/pace-exam-portal --timeout=120s
+echo "Waiting for PACE deployment..."
+kubectl rollout status deployment/pace-exam-portal --timeout=180s
 
 echo "Checking resources..."
 kubectl get deployments
@@ -42,3 +42,4 @@ kubectl get services
 kubectl get hpa
 
 echo "PACE Kubernetes setup completed!"
+

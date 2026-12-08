@@ -1,0 +1,98 @@
+# PACE - recording rules
+#
+# These rules turn the raw Kubernetes / application metrics into the stable
+# series the dashboard and the evaluation tooling use. Every series is grouped
+# by the "strategy" label (the pod label "app"), so the three autoscaling
+# strategies can be compared side by side.
+#
+# Two constants must match monitoring/evaluation/config.json:
+#   SLO_LATENCY_MS      = 200   (milliseconds)
+#   SLO_ERROR_RATIO     = 0.01
+#   COST_PER_POD_HOUR   = 1.0   (cost model units)
+# There is no variable support in Prometheus rules, so they are written here.
+
+groups:
+  - name: pace.pods
+    interval: 30s
+    rules:
+      # Running pods per strategy. The join with kube_pod_labels brings the
+      # strategy label onto the pod phase series.
+      - record: pace:pods_running:by_strategy
+        expr: |
+          sum by (strategy) (
+            (kube_pod_status_phase{phase="Running"} == 1)
+            * on (namespace, pod) group_left()
+            max by (namespace, pod) (kube_pod_labels{strategy=~".+"})
+          )
+
+      - record: pace:pods_running:total
+        expr: sum(pace:pods_running:by_strategy)
+
+      # Average pods over the last hour = pod-hours per hour.
+      - record: pace:pod_hours:rate1h
+        expr: sum by (strategy) (avg_over_time(pace:pods_running:by_strategy[1h]))
+
+      - record: pace:cpu_cores:by_strategy
+        expr: |
+          sum by (strategy) (
+            rate(container_cpu_usage_seconds_total{container!="",container!="POD"}[1m])
+            * on (namespace, pod) group_left()
+            max by (namespace, pod) (kube_pod_labels{strategy=~".+"})
+          )
+
+      - record: pace:cpu_cores:per_pod:by_strategy
+        expr: pace:cpu_cores:by_strategy / clamp_min(pace:pods_running:by_strategy, 1)
+
+      - record: pace:memory_bytes:by_strategy
+        expr: |
+          sum by (strategy) (
+            container_memory_working_set_bytes{container!="",container!="POD"}
+            * on (namespace, pod) group_left()
+            max by (namespace, pod) (kube_pod_labels{strategy=~".+"})
+          )
+
+      - record: pace:memory_bytes:per_pod:by_strategy
+        expr: pace:memory_bytes:by_strategy / clamp_min(pace:pods_running:by_strategy, 1)
+
+  - name: pace.application
+    interval: 30s
+    rules:
+      - record: pace:request_rate:by_strategy
+        expr: sum by (strategy) (rate(pace_app_http_requests_total[1m]))
+
+      - record: pace:request_errors:rate:by_strategy
+        expr: sum by (strategy) (rate(pace_app_http_requests_total{status=~"5.."}[1m]))
+
+      - record: pace:request_error_ratio:by_strategy
+        expr: pace:request_errors:rate:by_strategy / clamp_min(pace:request_rate:by_strategy, 0.001)
+
+      - record: pace:request_latency_p95:by_strategy
+        expr: |
+          histogram_quantile(0.95, sum by (strategy, le) (rate(pace_app_http_request_duration_seconds_bucket[5m])))
+
+      - record: pace:request_latency_p99:by_strategy
+        expr: |
+          histogram_quantile(0.99, sum by (strategy, le) (rate(pace_app_http_request_duration_seconds_bucket[5m])))
+
+      # 1 while the strategy is breaking its SLO, 0 otherwise.
+      - record: pace:slo_violation:by_strategy
+        expr: |
+          max by (strategy) (
+            (pace:request_latency_p95:by_strategy > bool 200)
+            or
+            (pace:request_error_ratio:by_strategy > bool 0.01)
+          )
+
+      - record: pace:slo_violation:ratio_1h
+        expr: sum by (strategy) (avg_over_time(pace:slo_violation:by_strategy[1h]))
+
+  - name: pace.cost
+    interval: 30s
+    rules:
+      # Estimated cost per hour = pod-hours per hour x cost per pod-hour.
+      - record: pace:estimated_cost:per_hour
+        expr: pace:pod_hours:rate1h * 1.0
+
+      # Rolling cost over the last hour, in cost model units.
+      - record: pace:estimated_cost:rolling1h
+        expr: sum by (strategy) (sum_over_time(pace:estimated_cost:per_hour[1h])) / 3600
