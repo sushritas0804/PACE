@@ -43,7 +43,7 @@ Consequence of (3): Bindhu **authors** the Dockerfile and manifests; the actual 
 **New work taken on:**
 - **Scaler integration:** the loop that takes the decision layer's output and actually scales the deployment (`kubectl scale`), so the demo is a closed loop, not a slide.
 - **Comparison runner:** one script that replays the same spike traffic against reactive HPA vs simple-predictive vs cost-aware and logs everything.
-- **Demo script + slides:** owns the 10-minute demo flow and the review walkthrough; prepares backup screenshots/recordings.
+- **Demo script + slides:** owns the 10-minute demo flow and the review walkthrough; prepares backup screenshots/recordings. (This is the *presentation run-through* — the cluster bring-up script `scripts/demo-up.sh` is Bindhu's, see Day 2 plan.)
 - **K8s backup:** second pair of hands on Kubernetes manifests/Minikube if Bindhu is blocked (see backup line below).
 
 ## Bindhu — Git/GitHub + Kubernetes & Docker
