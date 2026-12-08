@@ -22,19 +22,28 @@ kubectl apply -f "$DIR/hpa.yaml"
 echo "== 2/4 image: $IMAGE =="
 kubectl set image deployment/pace-exam-portal exam-portal="$IMAGE"
 
-echo "== 3/4 metrics-server check (HPA needs it) =="
+echo "== 3/4 metrics-server (HPA needs it) =="
 if ! kubectl -n kube-system get deployment metrics-server >/dev/null 2>&1; then
-  echo "   metrics-server NOT found. On Minikube:  minikube addons enable metrics-server"
-  echo "   (continuing — HPA will show <unknown> until it exists)"
+  echo "   installing metrics-server (kubeadm clusters, e.g. Killercoda)..."
+  kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 else
   echo "   metrics-server present ✓"
+fi
+# kubeadm clusters use self-signed kubelet certs -> metrics-server needs the insecure-TLS flag.
+# Minikube's addon already sets it, so this patch no-ops there. (Patch by Bindhu.)
+if ! kubectl get deployment metrics-server -n kube-system \
+     -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q -- '--kubelet-insecure-tls'; then
+  kubectl patch deployment metrics-server -n kube-system --type='json' \
+    -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+  kubectl rollout status deployment/metrics-server -n kube-system --timeout=120s
 fi
 
 echo "== 4/4 waiting for rollout =="
 kubectl rollout status deployment/pace-exam-portal --timeout=180s
 kubectl get pods -l app=pace-exam-portal
 
-NODE_IP="$(kubectl get nodes -o jsonpath='{.items[0].Status.Addresses[?(@.type=="InternalIP")].address}')"
+NODE_IP="$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')"
+# note: kubectl jsonpath is case-sensitive - lowercase .status.addresses
 echo
 echo "APP is live:  http://$NODE_IP:30080/   (NodePort 30080)"
 echo "  load gen:  python traffic/generate_traffic.py --host http://$NODE_IP:30080"

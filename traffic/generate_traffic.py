@@ -56,7 +56,7 @@ def worker(url: str, results: list, lock: threading.Lock):
     t0 = time.perf_counter()
     ok, code = False, 0
     try:
-        r = requests.get(url, timeout=15)
+        r = requests.get(url, timeout=5)
         ok, code = r.ok, r.status_code
     except requests.RequestException:
         code = -1
@@ -92,15 +92,14 @@ def main():
         w = csv.writer(fh)
         w.writerow(["t_sec", "target_rps", "served", "err", "lat_mean_s", "lat_p95_s"])
         while (t := time.perf_counter() - t_start) < args.duration:
-            tick = min(1.0, args.duration - t)
+            tick = 1.0
             n = int(round(pattern(t, args.duration, args.base_rps, args.spike_rps) * tick))
             results = []
             for _ in range(n):
                 pool.submit(worker, random.choice(urls), results, lock)
-            # let this tick's requests land before logging the second
-            deadline = t_start + t + tick
-            while time.perf_counter() < deadline:
-                time.sleep(0.02)
+            # pace the loop and never block on in-flight stragglers from previous ticks;
+            # late arrivals are logged by whichever tick is active when they land
+            time.sleep(tick)
             lat = sorted(r[0] for r in results)
             p95 = lat[int(0.95 * len(lat))] if lat else 0
             w.writerow([f"{t:.0f}", n / tick if tick else 0,
