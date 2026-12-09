@@ -77,6 +77,7 @@ def home():
 
 
 @app.get("/exams")
+@app.get("/api/questions")
 def get_exams():
     REQS.labels(route="exams").inc()
     return {"exams": exams}
@@ -92,6 +93,7 @@ def get_exam(exam_id: int):
 
 
 @app.get("/api/register")
+@app.post("/api/register")
 def register():
     INFLIGHT.inc()
     start = time.perf_counter()
@@ -102,6 +104,11 @@ def register():
         LAT.labels(route="register").observe(time.perf_counter() - start)
         REQS.labels(route="register").inc()
         INFLIGHT.dec()
+
+
+@app.post("/api/login")
+def login():
+    return {"status": "ok", "token": "demo-token"}
 
 
 @app.get("/health")
