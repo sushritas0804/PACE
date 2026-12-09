@@ -1,0 +1,48 @@
+{
+  "description": "PACE evaluation configuration. The cost model and the SLO thresholds used by the recording rules, the dashboard and the results table all live here (and in monitoring/prometheus/rules/pace-recording-rules.yml, which cannot use variables).",
+  "slo": {
+    "latency_ms": 200,
+    "error_rate": 0.01,
+    "notes": "SLO from the README evaluation plan: 99% of requests under 200 ms. A strategy is violating the SLO while p95 latency is above latency_ms or the error ratio is above error_rate."
+  },
+  "cost": {
+    "currency": "INR",
+    "cost_per_pod_hour": 1.0,
+    "notes": "Cost model of the project: one cost unit per pod-hour. Align this number with the cost-aware decision layer in ml/ before the project review."
+  },
+  "prometheus": {
+    "url": "http://localhost:9090",
+    "step_s": 15,
+    "timeout_s": 20
+  },
+  "signals": {
+    "pods": {
+      "recording_rule": "pace:pods_running:by_strategy",
+      "fallback_query": "sum by (strategy) ((kube_pod_status_phase{phase=\"Running\"} == 1) * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_labels{strategy=~\".+\"}))"
+    },
+    "cpu_cores": {
+      "recording_rule": "pace:cpu_cores:by_strategy",
+      "fallback_query": "sum by (strategy) (rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\"}[1m]) * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_labels{strategy=~\".+\"}))"
+    },
+    "request_rate": {
+      "recording_rule": "pace:request_rate:by_strategy",
+      "fallback_query": "sum by (strategy) (rate(pace_app_http_requests_total[1m]))"
+    },
+    "latency_p95": {
+      "recording_rule": "pace:request_latency_p95:by_strategy",
+      "fallback_query": "histogram_quantile(0.95, sum by (strategy, le) (rate(pace_app_http_request_duration_seconds_bucket[5m])))"
+    },
+    "error_ratio": {
+      "recording_rule": "pace:request_error_ratio:by_strategy",
+      "fallback_query": "sum by (strategy) (rate(pace_app_http_requests_total{status=~\"5..\"}[1m])) / clamp_min(sum by (strategy) (rate(pace_app_http_requests_total[1m])), 0.001)"
+    }
+  },
+  "strategies": {
+    "expected": ["pace-hpa", "pace-ml", "pace-costaware"],
+    "notes": "The pod label 'app' of each deployment. Names may be adapted; they only have to be distinct."
+  },
+  "scaling_lag": {
+    "spike_threshold_ratio": 0.1,
+    "notes": "Scaling lag is measured from the moment the request rate reaches this ratio of its peak to the moment the pod count first rises above the pre-spike baseline."
+  }
+}

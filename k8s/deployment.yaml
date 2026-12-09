@@ -11,6 +11,10 @@ spec:
     metadata:
       labels:
         app: pace-exam-portal
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       containers:
         - name: exam-portal
@@ -25,3 +29,7 @@ spec:
             limits:
               cpu: "500m"
               memory: "512Mi"
+          env:
+            - name: PACE_STRATEGY
+              value: "pace-costaware"   # Run A: pace-hpa | Run B: pace-costaware
+                                        # switch before each run via: kubectl set env deployment/pace-exam-portal PACE_STRATEGY=pace-hpa

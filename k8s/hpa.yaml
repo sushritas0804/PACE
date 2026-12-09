@@ -7,7 +7,7 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: pace-exam-portal
-  minReplicas: 2
+  minReplicas: 3
   maxReplicas: 10
   metrics:
     - type: Resource
@@ -22,12 +22,15 @@ spec:
       selectPolicy: Max
       policies:
         - type: Pods
-          value: 4
+          value: 5
+          periodSeconds: 15
+        - type: Percent
+          value: 100
           periodSeconds: 15
     scaleDown:
-      stabilizationWindowSeconds: 60
-      selectPolicy: Max
+      stabilizationWindowSeconds: 180
+      selectPolicy: Min
       policies:
         - type: Pods
-          value: 2
-          periodSeconds: 30
+          value: 1
+          periodSeconds: 60

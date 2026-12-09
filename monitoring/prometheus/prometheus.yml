@@ -1,0 +1,204 @@
+# PACE - Prometheus configuration
+#
+# Scrape targets:
+#   prometheus            : self
+#   kubernetes-nodes      : kubelet metrics (node CPU / memory)
+#   kubernetes-cadvisor   : per-container CPU and memory (the pod-level signal)
+#   kubernetes-pods       : pods annotated with prometheus.io/scrape
+#   kubernetes-service-endpoints : services exposing a "metrics" port
+#   kube-state-metrics    : pod / deployment / node state (pod count)
+#   pace-app              : the sample application, renamed to the canonical
+#                           pace_app_* metric names used by every rule
+#   pace-mock             : the mock portal (local rehearsal only, see below)
+#
+# The "strategy" label is the key of the whole dashboard: it maps a pod to the
+# autoscaling strategy under test (hpa / ml-predictive / cost-aware). It is
+# taken from the pod label "app", so the three deployments must be labelled
+# app=pace-hpa, app=pace-ml, app=pace-costaware (or any other distinct values).
+#
+# NOTE: kube-state-metrics must expose the pod "app" label as a real label.
+# With the kube-prometheus-stack Helm chart:
+#     --set kubeStateMetrics.metricLabelsAllowlist.pods[0]=app
+# The scrape job below renames kube_pod_labels{label_app="x"} to
+# kube_pod_labels{strategy="x"} so the recording rules can join on it.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+  external_labels:
+    cluster: pace-minikube
+    project: pace
+
+rule_files:
+  - /etc/prometheus/rules/pace-recording-rules.yml
+  - /etc/prometheus/rules/pace-alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: kubernetes-nodes
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      insecure_skip_verify: true
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_node_label_(.+)
+      - target_label: __address__
+        replacement: kubernetes.default.svc:443
+
+  - job_name: kubernetes-cadvisor
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      insecure_skip_verify: true
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_node_label_(.+)
+      - target_label: __address__
+        replacement: kubernetes.default.svc:443
+      - action: replace
+        source_labels: [__meta_kubernetes_node_label_kubernetes_io_os]
+        target_label: __metrics_path__
+        regex: linux
+        replacement: /metrics/cadvisor
+      - action: replace
+        source_labels: [__meta_kubernetes_node_name]
+        target_label: node
+
+  - job_name: kubernetes-pods
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - action: keep
+        source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        regex: "true"
+      - action: replace
+        source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        target_label: __metrics_path__
+        regex: (.+)
+      - action: replace
+        source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        target_label: __address__
+        regex: ([^:]+)(?::\d+)?;(\d+)
+        replacement: $1:$2
+      - action: labelmap
+        regex: __meta_kubernetes_pod_label_(.+)
+      - action: replace
+        source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: strategy
+        regex: (.+)
+      - action: replace
+        source_labels: [__meta_kubernetes_pod_node_name]
+        target_label: node
+
+  - job_name: kubernetes-service-endpoints
+    kubernetes_sd_configs:
+      - role: endpoints
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_service_label_(.+)
+      - action: replace
+        source_labels: [__meta_kubernetes_service_label_app]
+        target_label: strategy
+        regex: (.+)
+      - action: replace
+        source_labels: [__meta_kubernetes_endpoint_port_name]
+        target_label: __metrics_path__
+        regex: metrics
+        replacement: /metrics
+
+  - job_name: kube-state-metrics
+    kubernetes_sd_configs:
+      - role: endpoints
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_service_label_(.+)
+      - source_labels: [__meta_kubernetes_service_name]
+        regex: kube-state-metrics
+        action: keep
+    metric_relabel_configs:
+      # kube_pod_labels{label_app="pace-hpa"} -> kube_pod_labels{strategy="pace-hpa"}
+      - action: replace
+        source_labels: [label_app]
+        regex: (.+)
+        target_label: strategy
+        replacement: $1
+
+  - job_name: pace-app
+    kubernetes_sd_configs:
+      - role: endpoints
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_service_label_(.+)
+      - action: replace
+        source_labels: [__meta_kubernetes_service_label_app]
+        target_label: strategy
+        regex: pace-.+
+      - action: replace
+        source_labels: [__meta_kubernetes_endpoint_port_name]
+        target_label: __metrics_path__
+        regex: metrics
+        replacement: /metrics
+      - action: replace
+        source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+    metric_relabel_configs:
+      # Canonicalise the application metrics so the rules and dashboards do not
+      # care whether the app uses the standard names or the mock portal names.
+      - action: replace
+        source_labels: [__name__]
+        regex: http_requests_total
+        target_label: __name__
+        replacement: pace_app_http_requests_total
+      - action: replace
+        source_labels: [__name__]
+        regex: http_request_duration_seconds(.+)
+        target_label: __name__
+        replacement: pace_app_http_request_duration_seconds$1
+      - action: replace
+        source_labels: [__name__]
+        regex: pace_mock_http_requests_total
+        target_label: __name__
+        replacement: pace_app_http_requests_total
+      - action: replace
+        source_labels: [__name__]
+        regex: pace_mock_http_request_duration_seconds(.+)
+        target_label: __name__
+        replacement: pace_app_http_request_duration_seconds$1
+      - action: replace
+        source_labels: [__name__]
+        regex: pace_mock_http_request_errors_total
+        target_label: __name__
+        replacement: pace_app_http_request_errors_total
+
+  # Local rehearsal only: the mock portal running on the laptop.
+  # Enable it by uncommenting and pointing at the right host address.
+  # - job_name: pace-mock
+  #   static_configs:
+  #     - targets: ["host.docker.internal:8080"]
+  #   metric_relabel_configs:
+  #     - action: replace
+  #       source_labels: [__name__]
+  #       regex: pace_mock_http_requests_total
+  #       target_label: __name__
+  #       replacement: pace_app_http_requests_total
+  #     - action: replace
+  #       source_labels: [__name__]
+  #       regex: pace_mock_http_request_duration_seconds(.+)
+  #       target_label: __name__
+  #       replacement: pace_app_http_request_duration_seconds$1
+  #     - action: replace
+  #       source_labels: [__name__]
+  #       regex: pace_mock_http_request_errors_total
+  #       target_label: __name__
+  #       replacement: pace_app_http_request_errors_total
