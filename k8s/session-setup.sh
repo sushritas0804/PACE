@@ -32,6 +32,10 @@ kubectl apply -f k8s/deployment.yaml
 kubectl apply -f k8s/service.yaml
 kubectl apply -f k8s/hpa.yaml
 
+# Optional image swap (e.g. a public fallback image on Killercoda):
+IMAGE="${1:-pace-exam-portal:latest}"
+kubectl set image deployment/pace-exam-portal exam-portal="$IMAGE"
+
 echo "Waiting for PACE deployment..."
 kubectl rollout status deployment/pace-exam-portal --timeout=180s
 
@@ -41,5 +45,8 @@ kubectl get pods
 kubectl get services
 kubectl get hpa
 
+echo ""
+echo "Tunnel for host access (run and KEEP ALIVE during the demo):"
+echo "  kubectl port-forward svc/pace-exam-portal-service 18080:8000"
+echo "  then use http://127.0.0.1:18080 everywhere (app + loadgen + scaler)"
 echo "PACE Kubernetes setup completed!"
-
