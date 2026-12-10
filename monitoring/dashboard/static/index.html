@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>PACE | Operations Command Center</title>
+<link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div class="brand-text">
+        <strong>PACE</strong>
+        <span>Control Room</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <p class="nav-group">Monitoring</p>
+      <button class="nav-item is-active" data-view="overview"><span class="dot"></span>Overview</button>
+      <button class="nav-item" data-view="traffic"><span class="dot"></span>Traffic Monitoring</button>
+      <button class="nav-item" data-view="cluster"><span class="dot"></span>Cluster &amp; Resources</button>
+      <p class="nav-group">Evaluation</p>
+      <button class="nav-item" data-view="cost"><span class="dot"></span>Cost &amp; SLO</button>
+      <button class="nav-item" data-view="comparison"><span class="dot"></span>Strategy Comparison</button>
+      <button class="nav-item" data-view="evaluation"><span class="dot"></span>Evaluation Results</button>
+      <p class="nav-group">System</p>
+      <button class="nav-item" data-view="status"><span class="dot"></span>System Status</button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="conn" id="conn-indicator">
+        <span class="conn-dot"></span>
+        <span class="conn-text">checking Prometheus…</span>
+      </div>
+      <p class="sidebar-meta">Cost-Aware Predictive Autoscaling<br>for Kubernetes</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1 id="view-title">Overview</h1>
+        <p id="view-subtitle">Cost-Aware Predictive Autoscaling for Kubernetes</p>
+      </div>
+      <div class="topbar-actions">
+        <label class="field">
+          <span>Window</span>
+          <select id="window-select"></select>
+        </label>
+        <button class="btn" id="refresh-btn" type="button">↻ &nbsp;Refresh data</button>
+        <span class="updated" id="updated-at">never updated</span>
+      </div>
+    </header>
+
+    <div class="banner is-hidden" id="banner"></div>
+
+    <!-- ================= OVERVIEW ================= -->
+    <section class="view is-active" id="view-overview">
+      <div class="overview-hero">
+        <div>
+          <h2>Operational intelligence, at a glance.</h2>
+          <p>Track workload behaviour, compare autoscaling strategies and understand the cost–performance trade-off from one control surface.</p>
+        </div>
+        <span class="hero-tag">Monitoring workspace</span>
+      </div>
+      <div class="cards" id="overview-cards"></div>
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Incoming request rate</h2>
+            <span class="panel-sub">requests per second</span>
+          </header>
+          <div class="chart" id="chart-overview-rate"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Pods running per strategy</h2>
+            <span class="panel-sub">running replicas</span>
+          </header>
+          <div class="chart" id="chart-overview-pods"></div>
+        </article>
+      </div>
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Response latency (p95)</h2>
+            <span class="panel-sub">milliseconds</span>
+          </header>
+          <div class="chart" id="chart-overview-latency"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Estimated cost</h2>
+            <span class="panel-sub">per hour, from the cost model</span>
+          </header>
+          <div class="chart" id="chart-overview-cost"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= TRAFFIC ================= -->
+    <section class="view" id="view-traffic">
+      <div class="cards" id="traffic-cards"></div>
+      <article class="panel">
+        <header class="panel-head">
+          <h2>Traffic pattern</h2>
+          <span class="panel-sub">the exam-portal spike: long quiet, then registration</span>
+        </header>
+        <div class="chart chart-tall" id="chart-traffic-rate"></div>
+      </article>
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Latency p95 / p99</h2>
+            <span class="panel-sub">milliseconds, with the SLO threshold</span>
+          </header>
+          <div class="chart" id="chart-traffic-latency"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Error ratio</h2>
+            <span class="panel-sub">share of failed requests</span>
+          </header>
+          <div class="chart" id="chart-traffic-errors"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= CLUSTER ================= -->
+    <section class="view" id="view-cluster">
+      <div class="cards" id="cluster-cards"></div>
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Pod count</h2>
+            <span class="panel-sub">running replicas per strategy</span>
+          </header>
+          <div class="chart" id="chart-cluster-pods"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head">
+            <h2>CPU per pod</h2>
+            <span class="panel-sub">cores, against the container limit</span>
+          </header>
+          <div class="chart" id="chart-cluster-cpu"></div>
+        </article>
+      </div>
+      <article class="panel">
+        <header class="panel-head">
+          <h2>Resource usage per strategy</h2>
+          <span class="panel-sub">current values from Prometheus</span>
+        </header>
+        <div class="table-wrap">
+          <table class="table" id="table-resources">
+            <thead>
+              <tr>
+                <th>Strategy</th><th>Pods</th><th>CPU / pod</th><th>CPU %</th>
+                <th>Memory / pod</th><th>Memory %</th><th>Request rate</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= COST & SLO ================= -->
+    <section class="view" id="view-cost">
+      <div class="cards" id="cost-cards"></div>
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Estimated cost per hour</h2>
+            <span class="panel-sub">pod-hours per hour x cost per pod-hour</span>
+          </header>
+          <div class="chart" id="chart-cost-hour"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head">
+            <h2>SLO violations</h2>
+            <span class="panel-sub">1 while the strategy breaks the SLO</span>
+          </header>
+          <div class="chart" id="chart-cost-slo"></div>
+        </article>
+      </div>
+      <article class="panel">
+        <header class="panel-head">
+          <h2>Cost and SLO per strategy</h2>
+          <span class="panel-sub">numbers for the current window</span>
+        </header>
+        <div class="table-wrap">
+          <table class="table" id="table-cost">
+            <thead>
+              <tr>
+                <th>Strategy</th><th>Pod-hours</th><th>Cost</th>
+                <th>SLO violation (s)</th><th>SLO violation (%)</th><th>Scaling lag (s)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= COMPARISON ================= -->
+    <section class="view" id="view-comparison">
+      <p class="section-lead">
+        The three autoscaling strategies against the same traffic:
+        <strong>default HPA</strong> (reactive), <strong>ML predictive</strong>
+        (point forecast only) and <strong>cost-aware predictive</strong>
+        (forecast + confidence + cost model).
+      </p>
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head"><h2>Pods</h2><span class="panel-sub">per strategy</span></header>
+          <div class="chart" id="chart-cmp-pods"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head"><h2>Latency p95</h2><span class="panel-sub">milliseconds</span></header>
+          <div class="chart" id="chart-cmp-latency"></div>
+        </article>
+      </div>
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head"><h2>Estimated cost</h2><span class="panel-sub">per hour</span></header>
+          <div class="chart" id="chart-cmp-cost"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head"><h2>Request rate</h2><span class="panel-sub">offered load</span></header>
+          <div class="chart" id="chart-cmp-rate"></div>
+        </article>
+      </div>
+      <article class="panel">
+        <header class="panel-head">
+          <h2>Side-by-side summary</h2>
+          <span class="panel-sub">live values for the selected window</span>
+        </header>
+        <div class="table-wrap">
+          <table class="table" id="table-comparison">
+            <thead>
+              <tr>
+                <th>Strategy</th><th>Pods (mean)</th><th>Pod-hours</th><th>Peak RPS</th>
+                <th>p95 latency max</th><th>SLO violation (s)</th><th>Cost</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= EVALUATION ================= -->
+    <section class="view" id="view-evaluation">
+      <p class="section-lead">
+        Numbers exported from Prometheus after a comparison run
+        (<code>monitoring/results/&lt;run&gt;/results.json</code>). Only real
+        exported runs are listed - nothing is simulated.
+      </p>
+      <article class="panel">
+        <header class="panel-head">
+          <h2>Comparison table</h2>
+          <span class="panel-sub" id="evaluation-source">no exported run yet</span>
+        </header>
+        <div class="table-wrap">
+          <table class="table" id="table-evaluation">
+            <thead>
+              <tr>
+                <th>Strategy</th><th>Pod-hours</th><th>Mean pods</th><th>Max pods</th>
+                <th>SLO violation (s)</th><th>SLO violation (%)</th><th>Estimated cost</th>
+                <th>Peak RPS</th><th>p95 max (ms)</th><th>Scaling lag (s)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+      <article class="panel">
+        <header class="panel-head">
+          <h2>Exported runs</h2>
+          <span class="panel-sub">artefacts on disk</span>
+        </header>
+        <div class="table-wrap">
+          <table class="table" id="table-runs">
+            <thead>
+              <tr><th>Run</th><th>Window start</th><th>Window end</th><th>Strategies</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= STATUS ================= -->
+    <section class="view" id="view-status">
+      <div class="grid grid-2">
+        <article class="panel">
+          <header class="panel-head"><h2>Prometheus</h2><span class="panel-sub">data source</span></header>
+          <div class="table-wrap">
+            <table class="table" id="table-status">
+              <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+        <article class="panel">
+          <header class="panel-head"><h2>Metric sources</h2><span class="panel-sub">recording rule or raw fallback</span></header>
+          <div class="table-wrap">
+            <table class="table" id="table-sources">
+              <thead><tr><th>Signal</th><th>Source</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+      <article class="panel">
+        <header class="panel-head"><h2>What the dashboard needs</h2><span class="panel-sub">checklist</span></header>
+        <ul class="checklist" id="checklist"></ul>
+      </article>
+    </section>
+
+  </main>
+</div>
+<script src="/static/js/api.js"></script>
+<script src="/static/js/charts.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
