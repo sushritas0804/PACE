@@ -1,0 +1,4 @@
+# PACE dashboard - the same stack as the sample app (app/requirements.txt),
+# so the dashboard runs wherever the project already runs.
+fastapi>=0.115
+uvicorn>=0.30

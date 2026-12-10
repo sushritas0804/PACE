@@ -1,0 +1,96 @@
+{
+  "title": "PACE Control Room",
+  "subtitle": "Cost-Aware Predictive Autoscaling for Kubernetes",
+  "prometheus": {
+    "url": "http://localhost:9090",
+    "timeout_s": 10,
+    "step_s": 15
+  },
+  "refresh_seconds": 15,
+  "default_window": "30m",
+  "windows": ["15m", "30m", "1h", "3h", "6h", "24h"],
+  "strategies": [
+    { "key": "pace-hpa", "label": "Default HPA", "color": "#f59e0b", "short": "HPA" },
+    { "key": "pace-ml", "label": "ML Predictive", "color": "#38bdf8", "short": "ML" },
+    { "key": "pace-costaware", "label": "Cost-Aware Predictive", "color": "#34d399", "short": "Cost-aware" }
+  ],
+  "slo": {
+    "latency_ms": 200,
+    "error_rate": 0.01,
+    "notes": "SLO: 99% of requests under 200 ms during the registration spike."
+  },
+  "cost": {
+    "currency": "$",
+    "cost_per_pod_hour": 0.10,
+    "pod_capacity_rps": 20.0,
+    "notes": "Aligned with ml/decision.py CostModel (pod_cost_per_hour = 0.10, pod_capacity_rps = 20)."
+  },
+  "resources": {
+    "container_cpu_limit_cores": 0.5,
+    "container_memory_limit_bytes": 536870912,
+    "notes": "Mirrors k8s/deployment.yaml limits (cpu 500m, memory 512Mi)."
+  },
+  "results_dir": "../results",
+  "queries": {
+    "pods": {
+      "label": "Running pods",
+      "unit": "pods",
+      "recording_rule": "pace:pods_running:by_strategy",
+      "fallback": "sum by (strategy) ((kube_pod_status_phase{phase=\"Running\"} == 1) * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_labels{strategy=~\".+\"}))"
+    },
+    "cpu_cores": {
+      "label": "CPU cores",
+      "unit": "cores",
+      "recording_rule": "pace:cpu_cores:by_strategy",
+      "fallback": "sum by (strategy) (rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\"}[1m]) * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_labels{strategy=~\".+\"}))"
+    },
+    "memory_bytes": {
+      "label": "Memory",
+      "unit": "bytes",
+      "recording_rule": "pace:memory_bytes:by_strategy",
+      "fallback": "sum by (strategy) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\"} * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_labels{strategy=~\".+\"}))"
+    },
+    "request_rate": {
+      "label": "Request rate",
+      "unit": "rps",
+      "recording_rule": "pace:request_rate:by_strategy",
+      "fallback": "sum by (strategy) (rate(pace_app_http_requests_total[1m]))"
+    },
+    "latency_p95": {
+      "label": "Latency p95",
+      "unit": "ms",
+      "recording_rule": "pace:request_latency_p95:by_strategy",
+      "fallback": "histogram_quantile(0.95, sum by (strategy, le) (rate(pace_app_http_request_duration_seconds_bucket[5m])))"
+    },
+    "latency_p99": {
+      "label": "Latency p99",
+      "unit": "ms",
+      "recording_rule": "pace:request_latency_p99:by_strategy",
+      "fallback": "histogram_quantile(0.99, sum by (strategy, le) (rate(pace_app_http_request_duration_seconds_bucket[5m])))"
+    },
+    "latency_avg": {
+      "label": "Latency average",
+      "unit": "ms",
+      "recording_rule": "pace:request_latency_avg:by_strategy",
+      "fallback": "sum by (strategy) (rate(pace_app_http_request_duration_seconds_sum[5m])) / clamp_min(sum by (strategy) (rate(pace_app_http_requests_total[5m])), 0.001)"
+    },
+    "requests_total": {
+      "label": "Total requests",
+      "unit": "requests",
+      "recording_rule": "pace:requests_total:by_strategy",
+      "fallback": "sum by (strategy) (pace_app_http_requests_total)"
+    },
+    "error_ratio": {
+      "label": "Error ratio",
+      "unit": "ratio",
+      "recording_rule": "pace:request_error_ratio:by_strategy",
+      "fallback": "sum by (strategy) (rate(pace_app_http_requests_total{status=~\"5..\"}[1m])) / clamp_min(sum by (strategy) (rate(pace_app_http_requests_total[1m])), 0.001)"
+    },
+    "slo_violation": {
+      "label": "SLO violation",
+      "unit": "bool",
+      "recording_rule": "pace:slo_violation:by_strategy",
+      "fallback": "max by (strategy) ((histogram_quantile(0.95, sum by (strategy, le) (rate(pace_app_http_request_duration_seconds_bucket[5m]))) > bool 200) or (sum by (strategy) (rate(pace_app_http_requests_total{status=~\"5..\"}[1m])) / clamp_min(sum by (strategy) (rate(pace_app_http_requests_total[1m])), 0.001) > bool 0.01))"
+    }
+  }
+}
